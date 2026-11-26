@@ -25,6 +25,8 @@ OMDB_KEY = os.environ.get("OMDB_KEY", "").strip()
 OMDB_BUDGET = int(os.environ.get("OMDB_DAILY_BUDGET", "950"))
 FORCE = os.environ.get("FORCE_REFRESH", "") == "true"
 REGION = "IL"
+# Services missing from TMDB's Israel data: use a nearby catalogue as an approximation.
+PROXY_REGION = {"Disney+": "GB"}
 
 # Services Rick subscribes to, matched against TMDB's provider names for Israel.
 SERVICES = {
@@ -90,12 +92,21 @@ def providers():
     if missing:
         log("WARNING: not found in TMDB Israel provider list:", missing)
         log("All provider names:", sorted(names))
-    return found
+    proxies = {}
+    for svc in missing:
+        reg = PROXY_REGION.get(svc)
+        if not reg: continue
+        for kind in ("movie", "tv"):
+            for p in tmdb(f"/watch/providers/{kind}", watch_region=reg)["results"]:
+                if any(re.search(pt, p["provider_name"].strip().lower()) for pt in SERVICES[svc]):
+                    proxies.setdefault(svc, (reg, set()))[1].add(p["provider_id"])
+    log("Approximated from other regions:", {k: (v[0], sorted(v[1])) for k, v in proxies.items()})
+    return found, proxies
 
-def discover(kind, prov_id):
+def discover(kind, prov_id, region=REGION):
     ids, page = set(), 1
     while True:
-        res = tmdb(f"/discover/{kind}", watch_region=REGION, with_watch_providers=prov_id,
+        res = tmdb(f"/discover/{kind}", watch_region=region, with_watch_providers=prov_id,
                    with_watch_monetization_types="flatrate", **{"vote_count.gte": 50,
                    "vote_average.gte": 6.0}, sort_by="vote_count.desc", page=page)
         ids.update(r["id"] for r in res["results"])
@@ -134,15 +145,19 @@ def match(query, kind, search_cache):
     return search_cache[key]
 
 def refresh_catalogue(state):
-    prov = providers()
+    prov, proxies = providers()
     avail = {}   # "movie:123" -> {services:set, rental:bool, yes_seasons}
-    for svc, pids in prov.items():
-        for pid in pids:
-            for kind in ("movie", "tv"):
-                ids = discover(kind, pid)
-                log(f"{svc} ({pid}) {kind}: {len(ids)} titles")
-                for i in ids:
-                    avail.setdefault(f"{kind}:{i}", {"services": set()})["services"].add(svc)
+    jobs = [(svc, pid, REGION) for svc, pids in prov.items() for pid in pids]
+    jobs += [(svc, pid, reg) for svc, (reg, pids) in proxies.items() for pid in pids]
+    for svc, pid, reg in jobs:
+        for kind in ("movie", "tv"):
+            ids = discover(kind, pid, reg)
+            log(f"{svc} ({pid}, {reg}) {kind}: {len(ids)} titles")
+            for i in ids:
+                a = avail.setdefault(f"{kind}:{i}", {"services": set()})
+                a["services"].add(svc)
+                if reg != REGION:
+                    a.setdefault("approx", []).append(svc)
     # YES lists
     sc = load("data/search_cache.json", {})
     yes_series = load("data/yes_series.json", [])
@@ -281,6 +296,7 @@ def main():
             "id": f'{d["kind"]}:{d["tmdb_id"]}', "imdb_id": d["imdb_id"],
             "title": d["title"], "year": d["year"], "services": d["services"],
             "rental": bool(d.get("yes_rental")) and d["services"] == ["YES"],
+            "approx_services": sorted(set(d.get("approx", []))),
             "imdb": imdb, "votes": votes, "meta": meta, "rated": o.get("rated"),
             "genres": d["genre_names"], "plot": plot,
             "runtime": d.get("runtime"), "seasons": d.get("seasons"),
