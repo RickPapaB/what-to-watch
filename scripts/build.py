@@ -1,0 +1,309 @@
+"""What to Watch: monthly catalogue builder.
+
+Runs in GitHub Actions. Steps:
+1. (monthly) Find everything streaming in Israel on Rick's services via TMDB,
+   and match the YES titles (photographed/filmed menus) to TMDB.
+2. (every run) Look up IMDb rating, votes and Metascore via OMDb, within the
+   daily OMDb budget; results are cached in data/omdb_cache.json.
+3. Write docs/data/catalog.json (qualifying series and movies) and
+   docs/data/kids.json (family movies) for the app.
+
+Seen / not-interested lists are NOT stored here (this repo is public);
+the app filters them out using the private database.
+"""
+import json, os, re, sys, time, datetime as dt
+from concurrent.futures import ThreadPoolExecutor
+from difflib import SequenceMatcher
+import requests
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+D = lambda *p: os.path.join(ROOT, *p)
+TODAY = dt.date.today().isoformat()
+TMDB = "https://api.themoviedb.org/3"
+TOKEN = os.environ.get("TMDB_TOKEN", "").strip()
+OMDB_KEY = os.environ.get("OMDB_KEY", "").strip()
+OMDB_BUDGET = int(os.environ.get("OMDB_DAILY_BUDGET", "950"))
+FORCE = os.environ.get("FORCE_REFRESH", "") == "true"
+REGION = "IL"
+
+# Services Rick subscribes to, matched against TMDB's provider names for Israel.
+SERVICES = {
+    "Netflix": [r"^netflix$"],
+    "Disney+": [r"^disney plus$", r"^disney\+$"],
+    "Apple TV+": [r"^apple tv\+?$", r"^apple tv plus$"],
+    "Prime Video": [r"^amazon prime video$"],
+    "HBO Max": [r"^hbo max$", r"^max$"],
+    "YES": [r"^yes$", r"^yes ?(vod|tv|\+)$", r"^yes go$"],
+}
+
+# Genre rules (TMDB genre ids)
+MOVIE_IN = {18, 80, 9648, 53, 36, 10752}            # drama, crime, mystery, thriller, history, war
+MOVIE_OUT = {16, 99, 10751}                           # animation, documentary, family
+TV_IN = {18, 80, 9648, 10768}                         # drama, crime, mystery, war & politics
+TV_OUT = {16, 99, 10751, 10762, 10763, 10764, 10766, 10767}
+KIDS = {10751, 16}
+
+log_lines = []
+def log(*a):
+    s = " ".join(str(x) for x in a)
+    print(s, flush=True)
+    log_lines.append(s)
+
+def load(path, default):
+    try:
+        with open(D(path)) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return default
+
+def save(path, obj, indent=None):
+    os.makedirs(os.path.dirname(D(path)), exist_ok=True)
+    with open(D(path), "w") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=indent, sort_keys=True)
+
+S = requests.Session()
+S.headers.update({"Authorization": f"Bearer {TOKEN}", "accept": "application/json"})
+
+def tmdb(path, **params):
+    for attempt in range(5):
+        r = S.get(TMDB + path, params=params, timeout=30)
+        if r.status_code == 429:
+            time.sleep(2 + attempt * 2); continue
+        if r.status_code == 404:
+            return None
+        r.raise_for_status()
+        return r.json()
+    raise RuntimeError("TMDB rate limit: " + path)
+
+# ---------- step 1: catalogue ----------
+def providers():
+    found = {}
+    names = set()
+    for kind in ("movie", "tv"):
+        for p in tmdb(f"/watch/providers/{kind}", watch_region=REGION)["results"]:
+            names.add(p["provider_name"])
+            for svc, pats in SERVICES.items():
+                if any(re.search(pt, p["provider_name"].strip().lower()) for pt in pats):
+                    found.setdefault(svc, set()).add(p["provider_id"])
+    log("TMDB providers in Israel matched:", {k: sorted(v) for k, v in found.items()})
+    missing = [s for s in SERVICES if s not in found and s != "YES"]
+    if missing:
+        log("WARNING: not found in TMDB Israel provider list:", missing)
+        log("All provider names:", sorted(names))
+    return found
+
+def discover(kind, prov_id):
+    ids, page = set(), 1
+    while True:
+        res = tmdb(f"/discover/{kind}", watch_region=REGION, with_watch_providers=prov_id,
+                   with_watch_monetization_types="flatrate", **{"vote_count.gte": 50,
+                   "vote_average.gte": 6.0}, sort_by="vote_count.desc", page=page)
+        ids.update(r["id"] for r in res["results"])
+        if page >= min(res.get("total_pages", 1), 500):
+            return ids
+        page += 1
+
+def norm(s):
+    s = s.lower().replace("&", "and")
+    s = re.sub(r"\(.*?\)", "", s)
+    s = re.sub(r"\b(aka)\b.*$", "", s)
+    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+
+def match(query, kind, search_cache):
+    key = f"{kind}:{query}"
+    if key in search_cache:
+        return search_cache[key]
+    q = re.sub(r"\((heb|hebrew|english|israe.*?)\)?$", "", query, flags=re.I).strip()
+    q = re.sub(r"\s+Aka\s+.*$", "", q, flags=re.I).strip()
+    best = None
+    res = tmdb(f"/search/{kind}", query=q, include_adult="false") or {"results": []}
+    nq = norm(q)
+    for r in res["results"][:10]:
+        for t in (r.get("title") or r.get("name"), r.get("original_title") or r.get("original_name")):
+            if not t:
+                continue
+            nt = norm(t)
+            score = SequenceMatcher(None, nq, nt).ratio()
+            if len(nq) >= 8 and nt.startswith(nq):     # cut-off title on screen
+                score = max(score, 0.9)
+            if score >= 0.85:
+                cand = (score >= 0.97, r.get("vote_count", 0), r["id"])
+                if not best or cand > best:
+                    best = cand
+    search_cache[key] = best[2] if best else None
+    return search_cache[key]
+
+def refresh_catalogue(state):
+    prov = providers()
+    avail = {}   # "movie:123" -> {services:set, rental:bool, yes_seasons}
+    for svc, pids in prov.items():
+        for pid in pids:
+            for kind in ("movie", "tv"):
+                ids = discover(kind, pid)
+                log(f"{svc} ({pid}) {kind}: {len(ids)} titles")
+                for i in ids:
+                    avail.setdefault(f"{kind}:{i}", {"services": set()})["services"].add(svc)
+    # YES lists
+    sc = load("data/search_cache.json", {})
+    yes_series = load("data/yes_series.json", [])
+    yes_movies = load("data/yes_movies.json", [])
+    def m_series(s): return s, match(s["title"], "tv", sc)
+    def m_movie(m): return m, match(m["title"], "movie", sc)
+    with ThreadPoolExecutor(8) as ex:
+        ys = list(ex.map(m_series, yes_series))
+        ym = list(ex.map(m_movie, yes_movies))
+    unmatched = []
+    for s, i in ys:
+        if not i: unmatched.append("tv: " + s["title"]); continue
+        a = avail.setdefault(f"tv:{i}", {"services": set()})
+        a["services"].add("YES")
+        a["yes_seasons"] = sorted(set(a.get("yes_seasons", [])) | set(s["seasons_listed"]))
+    for m, i in ym:
+        if not i: unmatched.append("movie: " + m["title"]); continue
+        a = avail.setdefault(f"movie:{i}", {"services": set()})
+        a["services"].add("YES")
+        a["yes_rental"] = a.get("yes_rental", True) and m["rental"]
+    save("data/search_cache.json", sc, 0)
+    log(f"YES matched: {sum(1 for _, i in ys if i)}/{len(ys)} series, {sum(1 for _, i in ym if i)}/{len(ym)} movies")
+    with open(D("data/yes_unmatched.txt"), "w") as f:
+        f.write("\n".join(sorted(unmatched)))
+    # details
+    det = load("data/tmdb_details.json", {})
+    def get(key):
+        d = det.get(key)
+        if d and d.get("fetched", "") > (dt.date.today() - dt.timedelta(days=60)).isoformat():
+            return key, d
+        kind, i = key.split(":")
+        r = tmdb(f"/{kind}/{i}", append_to_response="external_ids")
+        if not r:
+            return key, None
+        d = {
+            "kind": kind, "tmdb_id": int(i),
+            "title": r.get("title") or r.get("name"),
+            "original_title": r.get("original_title") or r.get("original_name"),
+            "year": (r.get("release_date") or r.get("first_air_date") or "")[:4],
+            "genres": [g["id"] for g in r.get("genres", [])],
+            "genre_names": [g["name"] for g in r.get("genres", [])],
+            "overview": r.get("overview", ""),
+            "runtime": r.get("runtime"),
+            "seasons": r.get("number_of_seasons"),
+            "last_air_date": r.get("last_air_date"),
+            "status": r.get("status"),
+            "language": r.get("original_language"),
+            "countries": r.get("origin_country") or [c["iso_3166_1"] for c in r.get("production_countries", [])],
+            "imdb_id": (r.get("external_ids") or {}).get("imdb_id") or r.get("imdb_id"),
+            "tmdb_votes": r.get("vote_count", 0), "tmdb_rating": r.get("vote_average", 0),
+            "poster": r.get("poster_path"),
+            "fetched": TODAY,
+        }
+        return key, d
+    with ThreadPoolExecutor(8) as ex:
+        for key, d in ex.map(get, list(avail)):
+            if d: det[key] = d
+    save("data/tmdb_details.json", det)
+    avail_out = {k: {**v, "services": sorted(v["services"])} for k, v in avail.items() if k in det}
+    save("data/availability.json", avail_out)
+    state["catalogue_refreshed"] = TODAY
+    log(f"Catalogue: {len(avail_out)} titles available")
+
+# ---------- classification ----------
+def category(d):
+    g = set(d["genres"])
+    if d["kind"] == "movie":
+        if g & KIDS and 27 not in g:
+            return "kids"
+        if g & MOVIE_OUT: return None
+        if 10749 in g and (35 in g or (d["genres"] and d["genres"][0] == 10749)): return None
+        return "movies" if g & MOVIE_IN else None
+    if g & TV_OUT: return None
+    return "series" if g & TV_IN else None
+
+# ---------- step 2: ratings ----------
+def omdb_fill(cands, cache):
+    stale = (dt.date.today() - dt.timedelta(days=60)).isoformat()
+    todo = [d for d in cands if d.get("imdb_id") and
+            (d["imdb_id"] not in cache or cache[d["imdb_id"]].get("fetched", "") < stale)]
+    todo.sort(key=lambda d: (d["imdb_id"] in cache, -d["tmdb_rating"] * min(d["tmdb_votes"], 2000)))
+    log(f"OMDb: {len(todo)} lookups needed, budget {OMDB_BUDGET}")
+    used = 0
+    for d in todo:
+        if used >= OMDB_BUDGET: break
+        r = requests.get("https://www.omdbapi.com/", params={"i": d["imdb_id"], "apikey": OMDB_KEY}, timeout=30)
+        used += 1
+        try:
+            j = r.json()
+        except ValueError:
+            log("OMDb bad response", r.status_code); break
+        if j.get("Response") == "False":
+            if "limit" in j.get("Error", "").lower() or "key" in j.get("Error", "").lower():
+                log("OMDb stopped:", j.get("Error")); break
+            cache[d["imdb_id"]] = {"fetched": TODAY, "missing": True}; continue
+        num = lambda v: float(v.replace(",", "")) if v and v != "N/A" else None
+        cache[d["imdb_id"]] = {"fetched": TODAY, "imdb": num(j.get("imdbRating")),
+                               "votes": int(num(j.get("imdbVotes")) or 0), "meta": num(j.get("Metascore")),
+                               "rated": j.get("Rated"), "plot": j.get("Plot")}
+    remaining = len(todo) - used
+    log(f"OMDb used {used}; still to look up: {max(remaining, 0)}")
+    return max(remaining, 0)
+
+def main():
+    if not TOKEN or not OMDB_KEY:
+        sys.exit("Missing TMDB_TOKEN or OMDB_KEY secret")
+    state = load("data/state.json", {})
+    last = state.get("catalogue_refreshed", "")
+    if FORCE or not last or last <= (dt.date.today() - dt.timedelta(days=27)).isoformat():
+        refresh_catalogue(state)
+    det = load("data/tmdb_details.json", {})
+    avail = load("data/availability.json", {})
+    cands = []
+    for k, a in avail.items():
+        d = det.get(k)
+        if not d: continue
+        c = category(d)
+        if not c: continue
+        if d["tmdb_votes"] < 50 or d["tmdb_rating"] < (5.5 if c == "kids" else 6.0): continue
+        cands.append({**d, **a, "category": c})
+    cache = load("data/omdb_cache.json", {})
+    remaining = omdb_fill(cands, cache)
+    save("data/omdb_cache.json", cache)
+    out = {"series": [], "movies": [], "kids": []}
+    for d in cands:
+        o = cache.get(d.get("imdb_id") or "", {})
+        imdb, meta, votes = o.get("imdb"), o.get("meta"), o.get("votes", 0)
+        c = d["category"]
+        if c == "kids":
+            ok = imdb is not None and imdb >= 6.0 and votes >= 1000
+        else:
+            ok = votes >= 5000 and ((imdb or 0) > 7.0 or (meta or 0) > 70)
+        if not ok: continue
+        plot = o.get("plot") if o.get("plot") not in (None, "N/A") else d["overview"]
+        out[c].append({
+            "id": f'{d["kind"]}:{d["tmdb_id"]}', "imdb_id": d["imdb_id"],
+            "title": d["title"], "year": d["year"], "services": d["services"],
+            "rental": bool(d.get("yes_rental")) and d["services"] == ["YES"],
+            "imdb": imdb, "votes": votes, "meta": meta, "rated": o.get("rated"),
+            "genres": d["genre_names"], "plot": plot,
+            "runtime": d.get("runtime"), "seasons": d.get("seasons"),
+            "yes_seasons": d.get("yes_seasons"), "last_air_date": d.get("last_air_date"),
+            "language": d.get("language"), "countries": d.get("countries"),
+            "poster": d.get("poster"),
+        })
+    for c in out:
+        out[c].sort(key=lambda x: (-(x["imdb"] or 0), -(x["meta"] or 0), -x["votes"]))
+    meta = {"updated": TODAY, "catalogue_refreshed": state.get("catalogue_refreshed"),
+            "ratings_pending": remaining, "counts": {c: len(v) for c, v in out.items()}}
+    save("docs/data/catalog.json", {"meta": meta, **out})
+    state["last_run"] = TODAY
+    save("data/state.json", state, 1)
+    log("Output:", meta)
+    with open(D("data/run_log.txt"), "w") as f:
+        f.write(f"Run {dt.datetime.utcnow().isoformat()}Z\n" + "\n".join(log_lines) + "\n")
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:
+        log("ERROR:", repr(e))
+        with open(D("data/run_log.txt"), "w") as f:
+            f.write("\n".join(log_lines) + "\n")
+        raise
