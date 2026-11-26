@@ -22,7 +22,7 @@ TODAY = dt.date.today().isoformat()
 TMDB = "https://api.themoviedb.org/3"
 TOKEN = os.environ.get("TMDB_TOKEN", "").strip()
 OMDB_KEY = os.environ.get("OMDB_KEY", "").strip()
-OMDB_BUDGET = int(os.environ.get("OMDB_DAILY_BUDGET", "950"))
+OMDB_BUDGET = int(os.environ.get("OMDB_DAILY_BUDGET", "20000"))
 FORCE = os.environ.get("FORCE_REFRESH", "") == "true"
 REGION = "IL"
 # Services missing from TMDB's Israel data: use a nearby catalogue as an approximation.
