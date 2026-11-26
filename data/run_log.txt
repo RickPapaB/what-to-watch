@@ -1,17 +1,20 @@
-Run 2026-11-26T16:04:50.774788Z
+Run 2026-11-26T16:08:26.141059Z
 TMDB providers in Israel matched: {'Netflix': [8], 'Prime Video': [119], 'Apple TV+': [350], 'HBO Max': [1899]}
 WARNING: not found in TMDB Israel provider list: ['Disney+']
 All provider names: ['Amazon Prime Video', 'Apple TV', 'Apple TV Store', 'Artiflix', 'Artify', 'Bloodstream', 'BroadwayHD', 'CaixaForum+', 'Crunchyroll', 'Curiosity Stream', 'Dekkoo', 'Eventive', 'FOUND TV', 'Filmzie', 'HBO Max', 'Hoichoi', 'Jolt Film', 'JustWatch TV Beta', 'KableOne', 'MUBI', 'Magellan TV', 'MovieMe', 'Netflix', 'Pijama Films', 'Plex', 'Public Domain Movies', 'Rakuten Viki', 'Shahid VIP', 'Sun Nxt', 'Takflix', 'Tencent Video', 'True Story', 'WOW Presents Plus', 'Zee5', 'iQIYI']
-Netflix (8) movie: 1880 titles
-Netflix (8) tv: 1343 titles
-Prime Video (119) movie: 283 titles
-Prime Video (119) tv: 227 titles
-Apple TV+ (350) movie: 86 titles
-Apple TV+ (350) tv: 116 titles
-HBO Max (1899) movie: 201 titles
-HBO Max (1899) tv: 210 titles
+Approximated from other regions: {'Disney+': ('GB', [337])}
+Netflix (8, IL) movie: 1880 titles
+Netflix (8, IL) tv: 1343 titles
+Prime Video (119, IL) movie: 283 titles
+Prime Video (119, IL) tv: 227 titles
+Apple TV+ (350, IL) movie: 86 titles
+Apple TV+ (350, IL) tv: 116 titles
+HBO Max (1899, IL) movie: 201 titles
+HBO Max (1899, IL) tv: 210 titles
+Disney+ (337, GB) movie: 1254 titles
+Disney+ (337, GB) tv: 551 titles
 YES matched: 207/222 series, 974/1068 movies
-Catalogue: 5361 titles available
-OMDb: 3213 lookups needed, budget 950
-OMDb used 950; still to look up: 2263
-Output: {'updated': '2026-11-26', 'catalogue_refreshed': '2026-11-26', 'ratings_pending': 2263, 'counts': {'series': 196, 'movies': 294, 'kids': 129}}
+Catalogue: 7064 titles available
+OMDb: 3363 lookups needed, budget 950
+OMDb used 950; still to look up: 2413
+Output: {'updated': '2026-11-26', 'catalogue_refreshed': '2026-11-26', 'ratings_pending': 2413, 'counts': {'series': 335, 'movies': 478, 'kids': 411}}
