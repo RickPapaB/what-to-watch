@@ -1,4 +1,4 @@
-Run 2026-11-26T16:11:17.080834Z
-OMDb: 2413 lookups needed, budget 20000
-OMDb used 2413; still to look up: 0
-Output: {'updated': '2026-11-26', 'catalogue_refreshed': '2026-11-26', 'ratings_pending': 0, 'counts': {'series': 797, 'movies': 717, 'kids': 686}}
+Run 2026-11-27T12:23:29.612102Z
+OMDb: 0 lookups needed, budget 20000
+OMDb used 0; still to look up: 0
+Output: {'updated': '2026-11-27', 'catalogue_refreshed': '2026-11-26', 'ratings_pending': 0, 'counts': {'series': 797, 'movies': 717, 'kids': 686}}
