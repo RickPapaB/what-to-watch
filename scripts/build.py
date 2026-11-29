@@ -120,15 +120,37 @@ def norm(s):
     s = re.sub(r"\b(aka)\b.*$", "", s)
     return re.sub(r"[^a-z0-9]+", " ", s).strip()
 
-def match(query, kind, search_cache):
-    key = f"{kind}:{query}"
-    if key in search_cache:
-        return search_cache[key]
+ROMAN = {2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI", 7: "VII", 8: "VIII", 9: "IX", 10: "X"}
+
+def clean_title(query):
+    """Undo the usual misreads of the YES menus. Returns (title, year or None)."""
     q = re.sub(r"\((heb|hebrew|english|israe.*?)\)?$", "", query, flags=re.I).strip()
-    q = re.sub(r"\s+Aka\s+.*$", "", q, flags=re.I).strip()
-    best = None
-    res = tmdb(f"/search/{kind}", query=q, include_adult="false") or {"results": []}
-    nq = norm(q)
+    q = re.sub(r"\s+\(?aka\b.*$", "", q, flags=re.I).strip()        # "X Aka Y", "X (Aka" (cut off)
+    year = None
+    m = re.search(r"\s*\((19|20)(\d\d)\)$", q)
+    if m:
+        year, q = m.group(1) + m.group(2), q[:m.start()].strip()
+    q = re.sub(r"^1 (?=[A-Z])", "I ", q)                               # "1 Still Believe" -> "I Still Believe"
+    q = re.sub(r"\b(lll|iil|Ill|IIl|lII)$", "III", q)                  # "Rambo lll" -> "Rambo III"
+    m = re.match(r"^(.*), (The|A|An)$", q)                              # "Tasters, The" -> "The Tasters"
+    if m:
+        q = f"{m.group(2)} {m.group(1)}"
+    return re.sub(r"\s+", " ", q).strip(), year
+
+def variants(q):
+    """Sequels: TMDB writes "Creed II", "The Godfather Part II", not "Creed 2"."""
+    out = [q]
+    m = re.match(r"^(.*\S) (\d+)$", q)
+    if m and int(m.group(2)) in ROMAN:
+        out += [f"{m.group(1)} {ROMAN[int(m.group(2))]}", f"{m.group(1)} Part {ROMAN[int(m.group(2))]}"]
+    return out
+
+def best_match(q, kind, year):
+    best, nq = None, norm(q)
+    params = {"query": q, "include_adult": "false"}
+    if year:
+        params["year" if kind == "movie" else "first_air_date_year"] = year
+    res = tmdb(f"/search/{kind}", **params) or {"results": []}
     for r in res["results"][:10]:
         for t in (r.get("title") or r.get("name"), r.get("original_title") or r.get("original_name")):
             if not t:
@@ -141,6 +163,25 @@ def match(query, kind, search_cache):
                 cand = (score >= 0.97, r.get("vote_count", 0), r["id"])
                 if not best or cand > best:
                     best = cand
+    return best
+
+SKIP = object()   # alias says: not a readable title
+
+def match(query, kind, search_cache, aliases):
+    """TMDB id for a YES title, None if not found, SKIP if the alias list says it is unreadable."""
+    key = f"{kind}:{query}"
+    if key in aliases and aliases[key] is None:
+        return SKIP
+    if not query.strip():
+        return SKIP
+    if search_cache.get(key) is not None:        # failures are retried on every refresh
+        return search_cache[key]
+    q, year = clean_title(aliases.get(key) or query)
+    best = None
+    for v in variants(q):
+        best = best_match(v, kind, year)
+        if best:
+            break
     search_cache[key] = best[2] if best else None
     return search_cache[key]
 
@@ -162,12 +203,16 @@ def refresh_catalogue(state):
     sc = load("data/search_cache.json", {})
     yes_series = load("data/yes_series.json", [])
     yes_movies = load("data/yes_movies.json", [])
-    def m_series(s): return s, match(s["title"], "tv", sc)
-    def m_movie(m): return m, match(m["title"], "movie", sc)
+    aliases = {k: v for k, v in load("data/yes_aliases.json", {}).items() if not k.startswith("_")}
+    def m_series(s): return s, match(s["title"], "tv", sc, aliases)
+    def m_movie(m): return m, match(m["title"], "movie", sc, aliases)
     with ThreadPoolExecutor(8) as ex:
         ys = list(ex.map(m_series, yes_series))
         ym = list(ex.map(m_movie, yes_movies))
-    unmatched = []
+    unmatched, skipped = [], [f"{k}: {t['title']}" for k, lst in (("tv", ys), ("movie", ym))
+                              for t, i in lst if i is SKIP]
+    ys = [(t, i) for t, i in ys if i is not SKIP]
+    ym = [(t, i) for t, i in ym if i is not SKIP]
     for s, i in ys:
         if not i: unmatched.append("tv: " + s["title"]); continue
         a = avail.setdefault(f"tv:{i}", {"services": set()})
@@ -179,9 +224,11 @@ def refresh_catalogue(state):
         a["services"].add("YES")
         a["yes_rental"] = a.get("yes_rental", True) and m["rental"]
     save("data/search_cache.json", sc, 0)
-    log(f"YES matched: {sum(1 for _, i in ys if i)}/{len(ys)} series, {sum(1 for _, i in ym if i)}/{len(ym)} movies")
+    log(f"YES matched: {sum(1 for _, i in ys if i)}/{len(ys)} series, {sum(1 for _, i in ym if i)}/{len(ym)} movies;"
+        f" {len(skipped)} unreadable skipped")
     with open(D("data/yes_unmatched.txt"), "w") as f:
-        f.write("\n".join(sorted(unmatched)))
+        f.write("# Not found on TMDB. Add a fix to data/yes_aliases.json.\n" + "\n".join(sorted(unmatched))
+                + "\n\n# Unreadable on the menus (alias set to null)\n" + "\n".join(sorted(skipped)) + "\n")
     # details
     det = load("data/tmdb_details.json", {})
     def get(key):
