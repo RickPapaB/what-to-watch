@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>What to Watch</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Watch">
+<meta name="theme-color" content="#111114">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- sign-in -->
+<section id="login" class="screen" hidden>
+  <div class="login-box">
+    <img src="icons/icon-180.png" alt="" class="login-icon">
+    <h1>What to Watch</h1>
+    <p class="muted" id="login-note">Sign in to share your lists.</p>
+    <form id="login-form">
+      <input type="email" id="login-email" placeholder="Email" autocomplete="username" required>
+      <input type="password" id="login-pass" placeholder="Password" autocomplete="current-password" required>
+      <button type="submit" class="primary">Sign in</button>
+      <p class="error" id="login-error" hidden></p>
+    </form>
+  </div>
+</section>
+
+<!-- main app -->
+<section id="app" class="screen" hidden>
+  <header class="top">
+    <div class="top-row">
+      <h1 id="view-title">Discover</h1>
+      <button class="icon-btn" id="settings-btn" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+      </button>
+    </div>
+    <div class="segmented" id="cat-tabs" role="tablist">
+      <button data-cat="series" class="on">Series</button>
+      <button data-cat="movies">Movies</button>
+      <button data-cat="kids">Kids</button>
+    </div>
+    <div class="search-row">
+      <input type="search" id="search" placeholder="Search titles" autocomplete="off">
+      <button class="filter-btn" id="filter-btn" aria-label="Filters">
+        <svg viewBox="0 0 24 24"><path d="M3 6h18M6 12h12M10 18h4"/></svg>
+        <span class="badge" id="filter-count" hidden></span>
+      </button>
+    </div>
+    <div class="chips" id="service-chips"></div>
+  </header>
+
+  <main id="list" aria-live="polite"></main>
+  <div id="sentinel"></div>
+
+  <nav class="tabbar">
+    <button data-view="discover" class="on">
+      <svg viewBox="0 0 24 24"><path d="M5 4l14 8-14 8z"/></svg><span>Discover</span></button>
+    <button data-view="seen">
+      <svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span>Seen</span><em id="count-seen"></em></button>
+    <button data-view="not_interested">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Not interested</span><em id="count-ni"></em></button>
+  </nav>
+</section>
+
+<!-- filter sheet -->
+<div class="sheet-bg" id="filter-sheet" hidden>
+  <div class="sheet">
+    <div class="sheet-head"><h2>Filters</h2><button class="link" id="filter-done">Done</button></div>
+    <label class="field">Sort by
+      <select id="f-sort">
+        <option value="imdb">IMDb rating</option>
+        <option value="meta">Metascore</option>
+        <option value="votes">Most popular</option>
+        <option value="year">Newest</option>
+      </select>
+    </label>
+    <label class="field">Minimum IMDb
+      <select id="f-min">
+        <option value="0">Any</option><option value="7.5">7.5+</option><option value="8">8.0+</option>
+        <option value="8.5">8.5+</option>
+      </select>
+    </label>
+    <label class="field">Language
+      <select id="f-lang">
+        <option value="">Any</option><option value="en">English</option><option value="he">Hebrew</option>
+        <option value="other">Not English</option>
+      </select>
+    </label>
+    <label class="field">From
+      <select id="f-decade">
+        <option value="0">Any year</option><option value="2020">2020s</option><option value="2010">2010 or later</option>
+        <option value="2000">2000 or later</option><option value="-2000">Before 2000</option>
+      </select>
+    </label>
+    <label class="toggle"><input type="checkbox" id="f-norental"> Hide YES rentals</label>
+    <div class="field">Genres <div class="chips wrap" id="genre-chips"></div></div>
+    <button class="link danger" id="filter-reset">Clear filters</button>
+  </div>
+</div>
+
+<!-- settings sheet -->
+<div class="sheet-bg" id="settings-sheet" hidden>
+  <div class="sheet">
+    <div class="sheet-head"><h2>Settings</h2><button class="link" id="settings-done">Done</button></div>
+    <p>Signed in as <b id="me-email"></b></p>
+    <p class="muted" id="data-info"></p>
+    <p class="muted">Disney+ availability is taken from the UK catalogue (TMDB has no Israel data for it), so a few titles may differ.</p>
+    <p class="muted">Ratings from IMDb and Metacritic via OMDb. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+    <button class="secondary" id="sync-btn">Sync now</button>
+    <button class="secondary danger" id="logout-btn">Sign out</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden><span id="toast-text"></span><button class="link" id="toast-undo">Undo</button></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
