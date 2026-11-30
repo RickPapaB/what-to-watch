@@ -9,6 +9,10 @@ Monthly list of the best-rated series and movies available on our services in Is
 - `docs/` is the iPhone web app (GitHub Pages); `docs/data/catalog.json` is its data.
 - `data/yes_aliases.json` fixes YES titles that were misread from the menus (see `data/yes_unmatched.txt`).
 
+## Make your own
+
+[REPLICATE.md](REPLICATE.md) explains how to set up your own copy with your own accounts, in any country.
+
 ## The app
 
 Open the GitHub Pages address in Safari, then Share → Add to Home Screen. Everyone who signs in shares
