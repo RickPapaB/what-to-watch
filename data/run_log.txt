@@ -1,4 +1,5 @@
-Run 2026-12-07T13:29:33.307016Z
-OMDb: 0 lookups needed, budget 20000
-OMDb used 0; still to look up: 0
-Output: {'updated': '2026-12-07', 'catalogue_refreshed': '2026-11-26', 'ratings_pending': 0, 'counts': {'series': 797, 'movies': 717, 'kids': 686}}
+Run 2026-12-07T14:32:32+00:00
+YES additions: could not read gadgety.co.il: HTTPError('403 Client Error: Forbidden for url: https://www.gadgety.co.il/tag/yes/')
+OMDb: 2735 lookups needed, budget 20000
+OMDb used 2735; still to look up: 0
+Output: {'updated': '2026-12-07', 'catalogue_refreshed': '2026-11-26', 'ratings_pending': 0, 'counts': {'series': 778, 'movies': 571, 'kids': 671}}
