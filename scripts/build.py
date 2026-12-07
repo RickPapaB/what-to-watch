@@ -326,8 +326,24 @@ def yes_additions(state):
     done = set(state.get("yes_months_done", []))
     try:
         hdr = {"User-Agent": "Mozilla/5.0 (what-to-watch personal list)"}
-        tag = requests.get(GADGETY_TAG, headers=hdr, timeout=30)
-        tag.raise_for_status()
+        # Prefer the site's news feed (meant for automated readers); fall back to the page.
+        tag = None
+        for url in (GADGETY_TAG + "feed/", GADGETY_TAG):
+            r = requests.get(url, headers=hdr, timeout=30)
+            if r.ok:
+                tag = r; break
+            log(f"YES additions: {url} answered {r.status_code}")
+        if tag is None:
+            log("YES additions: gadgety.co.il is not available to the job; add new months to data/yes_additions.json by hand")
+            return False
+        feed_html = {}
+        if "<rss" in tag.text[:1000]:
+            from bs4 import BeautifulSoup
+            for item in BeautifulSoup(tag.text, "xml").find_all("item"):
+                link = item.find("link")
+                enc = item.find("encoded")
+                if link and enc:
+                    feed_html[link.get_text(strip=True).rstrip("/") + "/"] = enc.get_text()
         urls = dict()
         for m in re.finditer(r"https://www\.gadgety\.co\.il/\d+/yes-([a-z]{3})-(\d{4})/?", tag.text):
             mon, yr = m.group(1), m.group(2)
@@ -337,9 +353,16 @@ def yes_additions(state):
         new = 0
         for month in sorted(urls):
             if month < YES_START_MONTH or month in done: continue
-            r = requests.get(urls[month], headers=hdr, timeout=30)
-            r.raise_for_status()
-            items = parse_yes_article(r.text)
+            url = urls[month].rstrip("/") + "/"
+            if url in feed_html:
+                html = "<article>" + feed_html[url] + "</article>"
+            else:
+                r = requests.get(url, headers=hdr, timeout=30)
+                if not r.ok:
+                    log(f"YES {month}: {url} answered {r.status_code}; add this month to data/yes_additions.json by hand")
+                    continue
+                html = r.text
+            items = parse_yes_article(html)
             if not items:
                 log(f"YES {month}: no titles found in {urls[month]} (page layout changed?)")
                 continue
