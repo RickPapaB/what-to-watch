@@ -1,5 +1,23 @@
-Run 2026-12-07T14:32:32+00:00
-YES additions: could not read gadgety.co.il: HTTPError('403 Client Error: Forbidden for url: https://www.gadgety.co.il/tag/yes/')
-OMDb: 2735 lookups needed, budget 20000
-OMDb used 2735; still to look up: 0
-Output: {'updated': '2026-12-07', 'catalogue_refreshed': '2026-11-26', 'ratings_pending': 0, 'counts': {'series': 778, 'movies': 571, 'kids': 671}}
+Run 2026-12-07T14:35:03+00:00
+YES additions: https://www.gadgety.co.il/tag/yes/feed/ answered 403
+YES additions: https://www.gadgety.co.il/tag/yes/ answered 403
+YES additions: gadgety.co.il is not available to the job; add new months to data/yes_additions.json by hand
+TMDB providers in Israel matched: {'Netflix': [8], 'Prime Video': [119], 'Apple TV+': [350], 'HBO Max': [1899]}
+WARNING: not found in TMDB Israel provider list: ['Disney+']
+All provider names: ['Amazon Prime Video', 'Apple TV', 'Apple TV Store', 'Artiflix', 'Artify', 'Bloodstream', 'BroadwayHD', 'CaixaForum+', 'Crunchyroll', 'Curiosity Stream', 'Dekkoo', 'Eventive', 'FOUND TV', 'Filmzie', 'HBO Max', 'Hoichoi', 'Jolt Film', 'JustWatch TV Beta', 'KableOne', 'MUBI', 'Magellan TV', 'MovieMe', 'Netflix', 'Pijama Films', 'Plex', 'Public Domain Movies', 'Rakuten Viki', 'Shahid VIP', 'Sun Nxt', 'Takflix', 'Tencent Video', 'True Story', 'WOW Presents Plus', 'Zee5', 'iQIYI']
+Approximated from other regions: {'Disney+': ('GB', [337])}
+Netflix (8, IL) movie: 1887 titles
+Netflix (8, IL) tv: 1346 titles
+Prime Video (119, IL) movie: 286 titles
+Prime Video (119, IL) tv: 227 titles
+Apple TV+ (350, IL) movie: 88 titles
+Apple TV+ (350, IL) tv: 116 titles
+HBO Max (1899, IL) movie: 206 titles
+HBO Max (1899, IL) tv: 212 titles
+Disney+ (337, GB) movie: 1266 titles
+Disney+ (337, GB) tv: 552 titles
+YES matched: 230/240 series, 1051/1071 movies; 32 unreadable skipped
+Catalogue: 7162 titles available
+OMDb: 120 lookups needed, budget 20000
+OMDb used 120; still to look up: 0
+Output: {'updated': '2026-12-07', 'catalogue_refreshed': '2026-12-07', 'ratings_pending': 0, 'counts': {'series': 782, 'movies': 578, 'kids': 672}}
