@@ -5,8 +5,10 @@ Runs in GitHub Actions. Steps:
    and match the YES titles (photographed/filmed menus) to TMDB.
 2. (every run) Look up IMDb rating, votes and Metascore via OMDb, within the
    daily OMDb budget; results are cached in data/omdb_cache.json.
-3. Write docs/data/catalog.json (qualifying series and movies) and
-   docs/data/kids.json (family movies) for the app.
+3. Write docs/data/catalog.json (qualifying series, movies and kids titles)
+   and docs/data/index.json (every available title, for the app's search).
+4. (daily) Read YES's monthly new-additions article on gadgety.co.il and add
+   any new titles to data/yes_additions.json; new titles trigger a rebuild.
 
 Seen / not-interested lists are NOT stored here (this repo is public);
 the app filters them out using the private database.
@@ -44,6 +46,14 @@ MOVIE_OUT = {16, 99, 10751}                           # animation, documentary, 
 TV_IN = {18, 80, 9648, 10768}                         # drama, crime, mystery, war & politics
 TV_OUT = {16, 99, 10751, 10762, 10763, 10764, 10766, 10767}
 KIDS = {10751, 16}
+
+# Languages: Indian-language titles are left out everywhere (plus Thai and Malay, as first asked).
+# YES subtitles are Hebrew only, so YES counts only for English, Hebrew, French, Italian and Spanish titles.
+EXCLUDED_LANGS = {"hi", "ta", "te", "ml", "kn", "bn", "mr", "pa", "gu", "or", "as", "th", "ms"}
+YES_LANGS = {"en", "he", "fr", "it", "es"}
+GADGETY_TAG = "https://www.gadgety.co.il/tag/yes/"
+YES_START_MONTH = "2026-11"      # menus were filmed in late November 2026
+MONTHS = {m: i + 1 for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])}
 
 log_lines = []
 def log(*a):
@@ -203,6 +213,13 @@ def refresh_catalogue(state):
     sc = load("data/search_cache.json", {})
     yes_series = load("data/yes_series.json", [])
     yes_movies = load("data/yes_movies.json", [])
+    for a in load("data/yes_additions.json", []):
+        if a["kind"] == "tv":
+            yes_series.append({"title": a["title"] + (f' ({a["year"]})' if a.get("year") else ""),
+                               "seasons_listed": a.get("seasons", [])})
+        else:
+            yes_movies.append({"title": a["title"] + (f' ({a["year"]})' if a.get("year") else ""),
+                               "rental": a.get("rental", False)})
     aliases = {k: v for k, v in load("data/yes_aliases.json", {}).items() if not k.startswith("_")}
     def m_series(s): return s, match(s["title"], "tv", sc, aliases)
     def m_movie(m): return m, match(m["title"], "movie", sc, aliases)
@@ -268,6 +285,88 @@ def refresh_catalogue(state):
     state["catalogue_refreshed"] = TODAY
     log(f"Catalogue: {len(avail_out)} titles available")
 
+# ---------- YES monthly additions (gadgety.co.il) ----------
+def parse_yes_article(html):
+    """Titles from one monthly article. Each entry is a bold run like
+    "מאסר / Time, עונה 3 –" (series) or "שם / Title (2025) –" (movie),
+    grouped under H2 headings for series, movies and paid VOD (Movie Store)."""
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(html, "html.parser")
+    body = soup.find("article") or soup
+    out, section = [], None
+    for el in body.find_all(["h2", "h3", "p", "li"]):
+        if el.name in ("h2", "h3"):
+            t = el.get_text(" ", strip=True)
+            if "סדרות" in t: section = ("tv", False)
+            elif "בתשלום" in t or "Movie Store" in t or "מוביסטור" in t: section = ("movie", True)
+            elif "סרט" in t: section = ("movie", False)
+            elif el.name == "h2": section = None
+            continue
+        if not section: continue
+        b = el.find(["strong", "b"])
+        if not b: continue
+        raw = b.get_text(" ", strip=True)
+        if "/" not in raw: continue
+        eng = raw.split("/", 1)[1]
+        year = re.search(r"\((19|20)\d\d\)", eng)
+        eng = re.split(r"\s[–—-]\s|[–—]|,|\((?:19|20)\d\d\)", eng)[0].strip(" -–—,:")
+        if not re.search(r"[A-Za-z0-9]", eng): continue
+        seasons = []
+        m = re.search(r"עונ(?:ה|ות)\s*(\d+)(?:\s*[-–]\s*(\d+))?", raw + " " + el.get_text(" ", strip=True)[:120])
+        if m:
+            a, z = int(m.group(1)), int(m.group(2) or m.group(1))
+            seasons = list(range(a, z + 1))[:40]
+        kind, rental = section
+        out.append({"kind": kind, "title": eng, "year": year.group(0)[1:-1] if year and kind == "movie" else None,
+                    "seasons": seasons, "rental": rental})
+    return out
+
+def yes_additions(state):
+    """Read any new monthly YES articles. Returns True if new titles were added."""
+    done = set(state.get("yes_months_done", []))
+    try:
+        hdr = {"User-Agent": "Mozilla/5.0 (what-to-watch personal list)"}
+        tag = requests.get(GADGETY_TAG, headers=hdr, timeout=30)
+        tag.raise_for_status()
+        urls = dict()
+        for m in re.finditer(r"https://www\.gadgety\.co\.il/\d+/yes-([a-z]{3})-(\d{4})/?", tag.text):
+            mon, yr = m.group(1), m.group(2)
+            if mon in MONTHS:
+                urls.setdefault(f"{yr}-{MONTHS[mon]:02d}", m.group(0))
+        adds = load("data/yes_additions.json", [])
+        new = 0
+        for month in sorted(urls):
+            if month < YES_START_MONTH or month in done: continue
+            r = requests.get(urls[month], headers=hdr, timeout=30)
+            r.raise_for_status()
+            items = parse_yes_article(r.text)
+            if not items:
+                log(f"YES {month}: no titles found in {urls[month]} (page layout changed?)")
+                continue
+            for it in items: it["month"] = month
+            adds += items; new += len(items)
+            done.add(month)
+            log(f"YES {month}: {len(items)} titles added from {urls[month]}")
+        if new:
+            save("data/yes_additions.json", adds, 1)
+        state["yes_months_done"] = sorted(done)
+        if not urls:
+            log("YES additions: no monthly articles found on", GADGETY_TAG)
+        return new > 0
+    except Exception as e:
+        log("YES additions: could not read gadgety.co.il:", repr(e))
+        return False
+
+def apply_language_rules(d, a):
+    """Services that count for this title after the language rules (empty = leave it out)."""
+    lang = d.get("language")
+    if lang in EXCLUDED_LANGS:
+        return []
+    svcs = list(a["services"])
+    if lang not in YES_LANGS and "YES" in svcs:
+        svcs.remove("YES")
+    return svcs
+
 # ---------- classification ----------
 def category(d):
     g = set(d["genres"])
@@ -285,7 +384,9 @@ def omdb_fill(cands, cache):
     stale = (dt.date.today() - dt.timedelta(days=60)).isoformat()
     todo = [d for d in cands if d.get("imdb_id") and
             (d["imdb_id"] not in cache or cache[d["imdb_id"]].get("fetched", "") < stale)]
-    todo.sort(key=lambda d: (d["imdb_id"] in cache, -d["tmdb_rating"] * min(d["tmdb_votes"], 2000)))
+    # titles that can make the lists first, then the rest (search index only)
+    todo.sort(key=lambda d: (d["imdb_id"] in cache, not (d.get("category") and d.get("services")),
+                             -d["tmdb_rating"] * min(d["tmdb_votes"], 2000)))
     log(f"OMDb: {len(todo)} lookups needed, budget {OMDB_BUDGET}")
     used = 0
     for d in todo:
@@ -313,20 +414,25 @@ def main():
         sys.exit("Missing TMDB_TOKEN or OMDB_KEY secret")
     state = load("data/state.json", {})
     last = state.get("catalogue_refreshed", "")
-    if FORCE or not last or last <= (dt.date.today() - dt.timedelta(days=27)).isoformat():
+    new_yes = yes_additions(state)
+    if FORCE or new_yes or not last or last <= (dt.date.today() - dt.timedelta(days=27)).isoformat():
         refresh_catalogue(state)
     det = load("data/tmdb_details.json", {})
     avail = load("data/availability.json", {})
-    cands = []
+    cands, everything = [], []
     for k, a in avail.items():
         d = det.get(k)
         if not d: continue
+        svcs = apply_language_rules(d, a)
         c = category(d)
-        if not c: continue
+        row = {**d, **a, "services": svcs, "all_services": a["services"], "category": c}
+        everything.append(row)
+        if not svcs or not c: continue
         if d["tmdb_votes"] < 50 or d["tmdb_rating"] < (5.5 if c == "kids" else 6.0): continue
-        cands.append({**d, **a, "category": c})
+        cands.append(row)
     cache = load("data/omdb_cache.json", {})
-    remaining = omdb_fill(cands, cache)
+    cand_ids = {d["imdb_id"] for d in cands}
+    remaining = omdb_fill(cands + [d for d in everything if d["imdb_id"] not in cand_ids], cache)
     save("data/omdb_cache.json", cache)
     out = {"series": [], "movies": [], "kids": []}
     for d in cands:
@@ -353,6 +459,38 @@ def main():
         })
     for c in out:
         out[c].sort(key=lambda x: (-(x["imdb"] or 0), -(x["meta"] or 0), -x["votes"]))
+    # search index: every available title, with the reason it is not in the lists
+    listed = {x["id"] for c in out.values() for x in c}
+    index = []
+    for d in everything:
+        o = cache.get(d.get("imdb_id") or "", {})
+        iid = f'{d["kind"]}:{d["tmdb_id"]}'
+        if iid in listed:
+            why = None
+        elif d.get("language") in EXCLUDED_LANGS:
+            why = "language"
+        elif not d["services"]:
+            why = "yes_language"
+        elif not d["category"]:
+            why = "genre"
+        elif not o or o.get("missing"):
+            why = "no_rating"
+        elif (o.get("votes") or 0) < (1000 if d["category"] == "kids" else 5000):
+            why = "votes"
+        else:
+            why = "rating"
+        index.append({
+            "id": iid, "imdb_id": d["imdb_id"], "title": d["title"], "year": d["year"],
+            "cat": d["category"] or ("series" if d["kind"] == "tv" else "movies"),
+            "services": d["all_services"], "rental": bool(d.get("yes_rental")) and d["all_services"] == ["YES"],
+            "approx_services": sorted(set(d.get("approx", []))),
+            "imdb": o.get("imdb"), "votes": o.get("votes", 0), "meta": o.get("meta"),
+            "genres": d["genre_names"][:3], "seasons": d.get("seasons"), "runtime": d.get("runtime"),
+            "yes_seasons": d.get("yes_seasons"), "language": d.get("language"),
+            "poster": d.get("poster"), "why": why,
+        })
+    index.sort(key=lambda x: (-(x["votes"] or 0)))
+    save("docs/data/index.json", {"updated": TODAY, "titles": index})
     meta = {"updated": TODAY, "catalogue_refreshed": state.get("catalogue_refreshed"),
             "ratings_pending": remaining, "counts": {c: len(v) for c, v in out.items()}}
     save("docs/data/catalog.json", {"meta": meta, **out})
@@ -360,7 +498,7 @@ def main():
     save("data/state.json", state, 1)
     log("Output:", meta)
     with open(D("data/run_log.txt"), "w") as f:
-        f.write(f"Run {dt.datetime.utcnow().isoformat()}Z\n" + "\n".join(log_lines) + "\n")
+        f.write(f"Run {dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}\n" + "\n".join(log_lines) + "\n")
 
 if __name__ == "__main__":
     try:

@@ -1,5 +1,5 @@
 "use strict";
-// What to Watch: browse the catalogue, mark titles "seen" / "not interested".
+// What to Watch: browse the catalogue, mark titles "seen" / "not interested" / "want to watch".
 // The lists are shared between everyone who signs in (Supabase table `marks`).
 
 const CFG = window.WTW_CONFIG || {};
@@ -12,7 +12,15 @@ const SERVICES = [
   ["Prime Video", "#00a8e1"], ["HBO Max", "#7b3fe4"], ["YES", "#f39c12"],
 ];
 const SVC_COLOR = Object.fromEntries(SERVICES);
-const STATUS_LABEL = { seen: "Seen", not_interested: "Not interested" };
+const STATUS_LABEL = { seen: "Seen", not_interested: "Not interested", want: "Want to watch" };
+const WHY = {
+  rating: "Not in your lists: below IMDb 7.0 and Metascore 70",
+  votes: "Not in your lists: fewer than 5,000 IMDb votes",
+  genre: "Not in your lists: genre not included",
+  language: "Not in your lists: language left out",
+  yes_language: "Not in your lists: on YES only, in a language you left out",
+  no_rating: "Not in your lists: no IMDb rating yet",
+};
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -20,6 +28,14 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("wtw:" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("wtw:" + k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem("wtw:" + k); } catch {} },
+};
+// Initials for who marked a title: Rick -> RB, Doritte -> DH.
+const initials = name => {
+  const n = String(name || "").trim();
+  if (!n) return "";
+  if (/^r/i.test(n)) return "RB";
+  if (/^d/i.test(n)) return "DH";
+  return n.slice(0, 2).toUpperCase();
 };
 const nameOf = email => {
   const n = String(email || "").split("@")[0].split(/[._\-+]/)[0];
@@ -34,6 +50,9 @@ const langName = (() => {
 let session = store.get("session", null);      // {access_token, refresh_token, expires_at, email}
 let catalog = { series: [], movies: [], kids: [] }, meta = {};
 const byId = new Map();
+const idxById = new Map();        // every available title (search index)
+let indexList = [], indexPromise = null;
+const getItem = id => byId.get(id) || idxById.get(id);
 let marks = new Map(Object.entries(store.get("marks", {})));
 let queue = store.get("queue", []);             // pending writes: {op:"set"|"del", id, status?, title?}
 let lastSync = 0, shown = 0, current = [];
@@ -77,12 +96,15 @@ async function api(path, opts = {}, retried) {
   return r.status === 204 || opts.method && opts.method !== "GET" ? null : r.json();
 }
 
+const marksSig = () => [...marks.values()].map(m => m.id + m.status).sort().join("|");
 async function loadMarks() {
+  const before = marksSig();
   const rows = await api("marks?select=id,status,title,marked_by,updated_at");
   marks = new Map(rows.map(r => [r.id, r]));
   for (const q of queue) applyLocal(q);          // writes not yet sent stay visible
   lastSync = Date.now();
   persistMarks();
+  return marksSig() !== before;
 }
 
 function applyLocal(q) {
@@ -122,11 +144,11 @@ async function flush() {
 async function sync(force) {
   if (!session) return;
   if (!force && Date.now() - lastSync < 20000) return;
-  try { await flush(); await loadMarks(); render(); } catch {}
+  try { await flush(); if (await loadMarks()) render(true); else updateCounts(); } catch {}
 }
 
 function setMark(id, status) {
-  const item = byId.get(id);
+  const item = getItem(id);
   const prev = marks.get(id) || null;
   const q = status
     ? { op: "set", id, status, title: item?.title || prev?.title || "", marked_by: nameOf(session.email), updated_at: new Date().toISOString() }
@@ -147,17 +169,49 @@ async function loadCatalog() {
   for (const cat of Object.keys(catalog)) for (const it of catalog[cat]) { it.cat = cat; byId.set(it.id, it); }
 }
 
-function catOfId(id) { return byId.get(id)?.cat || (id.startsWith("tv:") ? "series" : "movies"); }
+function loadIndex() {
+  if (!indexPromise) {
+    indexPromise = fetch("data/index.json", { cache: "no-cache" }).then(r => r.json()).then(j => {
+      indexList = j.titles || [];
+      for (const it of indexList) if (!byId.has(it.id)) idxById.set(it.id, it);
+    }).catch(() => { indexPromise = null; });
+  }
+  return indexPromise;
+}
+
+function catOfId(id) { return getItem(id)?.cat || (id.startsWith("tv:") ? "series" : "movies"); }
+
+const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, "and").replace(/[^a-z0-9א-ת]+/g, " ").trim();
+
+// Search in Discover: every available title, in any tab, ignoring filters.
+function searchAll(q) {
+  const nq = norm(q);
+  if (!nq) return [];
+  const seen = new Set(), hits = [];
+  const consider = it => {
+    if (seen.has(it.id)) return;
+    const t = norm(it.title);
+    let rank = t === nq ? 0 : t.startsWith(nq) ? 1 : t.includes(nq) ? 2 : -1;
+    if (rank < 0) return;
+    seen.add(it.id);
+    hits.push([rank, byId.has(it.id) ? 0 : 1, -(it.votes || 0), it]);
+  };
+  for (const cat of Object.keys(catalog)) catalog[cat].forEach(consider);
+  indexList.forEach(it => consider(idxById.get(it.id) || byId.get(it.id)));
+  hits.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  return hits.slice(0, 100).map(h => h[3]);
+}
 
 function filtered() {
   const q = ui.q.trim().toLowerCase();
   if (ui.view !== "discover") {
     return [...marks.values()]
       .filter(m => m.status === ui.view && catOfId(m.id) === ui.cat)
-      .filter(m => !q || (m.title || byId.get(m.id)?.title || "").toLowerCase().includes(q))
+      .filter(m => !q || (m.title || getItem(m.id)?.title || "").toLowerCase().includes(q))
       .sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""))
-      .map(m => byId.get(m.id) || { id: m.id, title: m.title, missing: true });
+      .map(m => getItem(m.id) || { id: m.id, title: m.title, missing: true });
   }
+  if (q) return searchAll(q);
   const min = +ui.min, dec = +ui.decade, svc = new Set(ui.services), gen = new Set(ui.genres);
   const list = catalog[ui.cat].filter(it => {
     if (marks.has(it.id)) return false;
@@ -199,12 +253,12 @@ function card(it) {
   const metaCls = it.meta >= 75 ? "good" : it.meta >= 60 ? "mid" : "low";
   const sub = [
     it.seasons ? `${it.seasons} season${it.seasons > 1 ? "s" : ""}` : fmtRuntime(it.runtime),
-    it.genres.slice(0, 3).join(", "),
+    (it.genres || []).slice(0, 3).join(", "),
     it.language && it.language !== "en" ? langName(it.language) : "",
     it.rated && it.rated !== "N/A" ? it.rated : "",
   ].filter(Boolean).join(" · ");
   const approx = new Set(it.approx_services || []);
-  const svcs = it.services.map(s => {
+  const svcs = (it.services || []).map(s => {
     let label = s;
     if (s === "YES" && it.rental) label = "YES rental";
     if (s === "YES" && it.yes_seasons?.length) label = `YES · S${it.yes_seasons.join(", ")}`;
@@ -225,6 +279,7 @@ function card(it) {
       <div class="sub">${esc(sub)}</div>
       <div class="svcs">${svcs}</div>
       ${it.plot ? `<p class="plot">${esc(it.plot)}</p>` : ""}
+      ${!byId.has(it.id) && WHY[it.why] ? `<div class="why">${esc(WHY[it.why])}</div>` : ""}
       ${markedLine(m)}
       ${actions(it.id, m)}
     </div></article>`;
@@ -232,24 +287,38 @@ function card(it) {
 
 function markedLine(m) {
   if (!m) return "";
-  return `<div class="marked">${STATUS_LABEL[m.status]}${m.marked_by ? " by " + esc(m.marked_by) : ""}${m.updated_at ? " · " + fmtDate(m.updated_at) : ""}</div>`;
+  const who = initials(m.marked_by);
+  return `<div class="marked">${who ? `<span class="who">${esc(who)}</span>` : ""}${STATUS_LABEL[m.status]}${m.updated_at ? " · " + fmtDate(m.updated_at) : ""}</div>`;
 }
 
 const ICON_SEEN = '<svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>';
 const ICON_NI = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const ICON_WANT = '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg>';
 const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3"/></svg>';
 function actions(id, m) {
   const b = (cls, set, icon, label) => `<button class="act ${cls}" data-set="${set}">${icon}${label}</button>`;
-  if (!m) return `<div class="actions">${b("seen", "seen", ICON_SEEN, "Seen")}${b("ni", "not_interested", ICON_NI, "Not interested")}</div>`;
-  if (m.status === "seen") return `<div class="actions">${b("", "", ICON_BACK, "Not seen")}${b("ni", "not_interested", ICON_NI, "Not interested")}</div>`;
-  return `<div class="actions">${b("", "", ICON_BACK, "Interested")}${b("seen", "seen", ICON_SEEN, "Seen")}</div>`;
+  const seen = b("seen", "seen", ICON_SEEN, "Seen"), want = b("want", "want", ICON_WANT, "Want"),
+    ni = b("ni", "not_interested", ICON_NI, "Not interested");
+  if (!m) return `<div class="actions">${seen}${want}${ni}</div>`;
+  if (m.status === "seen") return `<div class="actions">${b("", "", ICON_BACK, "Not seen")}${want}${ni}</div>`;
+  if (m.status === "want") return `<div class="actions">${b("", "", ICON_BACK, "Remove")}${seen}${ni}</div>`;
+  return `<div class="actions">${b("", "", ICON_BACK, "Interested")}${seen}${want}</div>`;
 }
 
-function render() {
+function updateCounts() {
+  const n = { seen: 0, not_interested: 0, want: 0 };
+  for (const m of marks.values()) if (m.status in n) n[m.status]++;
+  $("#count-seen").textContent = n.seen || ""; $("#count-ni").textContent = n.not_interested || "";
+  $("#count-want").textContent = n.want || "";
+}
+
+// keep = redraw in place: same number of titles loaded, same scroll position.
+function render(keep) {
   if ($("#app").hidden) return;
+  const prevShown = keep ? shown : 0, prevY = keep ? scrollY : 0;
   current = filtered();
   shown = 0;
-  const titles = { discover: "Discover", seen: "Seen", not_interested: "Not interested" };
+  const titles = { discover: "Discover", seen: "Seen", not_interested: "Not interested", want: "Want to watch" };
   $("#view-title").textContent = titles[ui.view];
   document.querySelectorAll("#cat-tabs button").forEach(b => b.classList.toggle("on", b.dataset.cat === ui.cat));
   document.querySelectorAll(".tabbar button").forEach(b => b.classList.toggle("on", b.dataset.view === ui.view));
@@ -259,25 +328,41 @@ function render() {
   renderServiceChips();
   const nFilters = ui.genres.length + (ui.min !== "0") + !!ui.lang + (ui.decade !== "0") + ui.norental;
   $("#filter-count").hidden = !nFilters; $("#filter-count").textContent = nFilters;
-  let seen = 0, ni = 0;
-  for (const m of marks.values()) m.status === "seen" ? seen++ : ni++;
-  $("#count-seen").textContent = seen || ""; $("#count-ni").textContent = ni || "";
+  updateCounts();
   const list = $("#list");
+  const searching = discover && ui.q.trim();
+  if (searching && !indexList.length) loadIndex().then(() => { if (ui.q.trim()) render(); });
   if (!current.length) {
-    list.innerHTML = `<div class="empty">${discover
+    list.innerHTML = `<div class="empty">${searching
+      ? `No title called “${esc(ui.q.trim())}” on your services in Israel.${indexList.length ? "" : "<br>(Still loading the full list…)"}`
+      : discover
       ? (catalog[ui.cat].length ? "Nothing matches these filters." : "Loading…")
-      : `Nothing on this list yet.<br>Tap “${STATUS_LABEL[ui.view]}” on a title in Discover to add it.`}</div>`;
+      : `Nothing on this list yet.<br>Tap “${STATUS_LABEL[ui.view] === "Want to watch" ? "Want" : STATUS_LABEL[ui.view]}” on a title to add it.`}</div>${searching ? elsewhere() : ""}`;
     return;
   }
-  list.innerHTML = `<div class="count-line">${current.length} title${current.length === 1 ? "" : "s"}</div>`;
+  list.innerHTML = searching
+    ? `<div class="count-line">${current.length === 100 ? "First 100" : current.length} result${current.length === 1 ? "" : "s"} on your services, all tabs</div>`
+    : `<div class="count-line">${current.length} title${current.length === 1 ? "" : "s"}</div>`;
   more();
+  while (shown < prevShown && shown < current.length) more();
+  if (searching) list.insertAdjacentHTML("beforeend", elsewhere());
+  if (keep) scrollTo(0, prevY);
+}
+
+// Links for titles not on the services here (often in the US only).
+function elsewhere() {
+  const q = encodeURIComponent(ui.q.trim());
+  return `<div class="elsewhere">Not here, or looking for where it streams in the US?<br>
+    <a href="https://www.justwatch.com/us/search?q=${q}" target="_blank" rel="noopener">JustWatch (US)</a> ·
+    <a href="https://www.imdb.com/find/?q=${q}" target="_blank" rel="noopener">IMDb</a></div>`;
 }
 
 function more() {
   if (shown >= current.length) return;
   const html = current.slice(shown, shown + PAGE).map(card).join("");
   shown += PAGE;
-  $("#list").insertAdjacentHTML("beforeend", html);
+  const foot = $("#list .elsewhere");
+  if (foot) foot.insertAdjacentHTML("beforebegin", html); else $("#list").insertAdjacentHTML("beforeend", html);
 }
 
 function renderServiceChips() {
@@ -331,6 +416,7 @@ async function showApp() {
     : "";
   render();
   sync(true);
+  loadIndex().then(() => { if (ui.view !== "discover" || ui.q.trim()) render(true); });
 }
 
 // ---------- events ----------
@@ -359,7 +445,7 @@ document.querySelector(".tabbar").addEventListener("click", e => {
 let searchTimer;
 $("#search").addEventListener("input", e => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { ui.q = e.target.value; render(); }, 150);
+  searchTimer = setTimeout(() => { ui.q = e.target.value; render(); scrollTo(0, 0); }, 150);
 });
 $("#service-chips").addEventListener("click", e => {
   const b = e.target.closest("[data-svc]"); if (!b) return;
@@ -378,12 +464,26 @@ $("#list").addEventListener("click", e => {
     return;
   }
   const status = btn.dataset.set || null;
-  const title = byId.get(id)?.title || marks.get(id)?.title || "Title";
+  const title = getItem(id)?.title || marks.get(id)?.title || "Title";
   const prev = setMark(id, status);
-  cardEl.classList.add("leaving");
-  setTimeout(render, 220);
+  const searching = ui.view === "discover" && ui.q.trim();
+  if (searching) {
+    // search results stay put; just show the new state on the card
+    cardEl.outerHTML = card(getItem(id) || { id, title, missing: true });
+  } else {
+    cardEl.classList.add("leaving");
+    setTimeout(() => {
+      cardEl.remove();
+      const i = current.findIndex(x => x.id === id);
+      if (i >= 0) { current.splice(i, 1); if (i < shown) shown--; }
+      const cl = $("#list .count-line");
+      if (cl) cl.textContent = `${current.length} title${current.length === 1 ? "" : "s"}`;
+      if (!current.length) render(); else if (shown < current.length && innerHeight + scrollY > document.body.scrollHeight - 900) more();
+    }, 220);
+  }
+  updateCounts();
   const where = status ? `“${STATUS_LABEL[status]}”` : ui.view === "seen" ? "Discover (not seen)" : "Discover";
-  toast(`${title} → ${where}`, () => { setMark(id, prev ? prev.status : null); render(); });
+  toast(`${title} → ${where}`, () => { setMark(id, prev ? prev.status : null); render(true); });
 });
 
 $("#toast-undo").addEventListener("click", () => {

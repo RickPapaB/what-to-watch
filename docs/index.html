@@ -45,7 +45,7 @@
       <button data-cat="kids">Kids</button>
     </div>
     <div class="search-row">
-      <input type="search" id="search" placeholder="Search titles" autocomplete="off">
+      <input type="search" id="search" placeholder="Search any title" autocomplete="off">
       <button class="filter-btn" id="filter-btn" aria-label="Filters">
         <svg viewBox="0 0 24 24"><path d="M3 6h18M6 12h12M10 18h4"/></svg>
         <span class="badge" id="filter-count" hidden></span>
@@ -60,6 +60,8 @@
   <nav class="tabbar">
     <button data-view="discover" class="on">
       <svg viewBox="0 0 24 24"><path d="M5 4l14 8-14 8z"/></svg><span>Discover</span></button>
+    <button data-view="want">
+      <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg><span>Want</span><em id="count-want"></em></button>
     <button data-view="seen">
       <svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span>Seen</span><em id="count-seen"></em></button>
     <button data-view="not_interested">

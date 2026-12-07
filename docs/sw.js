@@ -1,5 +1,5 @@
 // Offline support: the app shell is cached; the catalogue is fetched fresh when online.
-const VERSION = "wtw-1";
+const VERSION = "wtw-2";
 const SHELL = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.webmanifest",
   "icons/icon-180.png", "icons/icon-192.png"];
 
