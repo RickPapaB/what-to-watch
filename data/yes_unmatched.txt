@@ -5,26 +5,47 @@ movie: Baesh U'Bamayim
 movie: Boudica: Que
 movie: Chi Master
 movie: Crazy Pete
+movie: Downton Abbey: The Grand Finale (שנת 2025)
+movie: Fall 2 (שנת 2026)
+movie: Fantasy Life (שנת 2025)
 movie: Flint Strong
+movie: Him (שנת 2025)
+movie: Idiots (שנת 2026)
 movie: In The Grey (2025)
+movie: Jack Ryan: Ghost War (שנת 2026)
 movie: Kesef Kal
 movie: Ki at mehueret
 movie: Levon's Trade
 movie: Maigret In Society
+movie: Mama (שנת 2026)
 movie: Nine Bullets
+movie: Nuremberg (שנת 2025)
+movie: One Night Only (שנת 2026)
+movie: Passenger (שנת 2026)
+movie: Scary Movie 6 (שנת 2026)
+movie: Shelter (שנת 2026)
 movie: Smart Chase
+movie: Solo Mio (שנת 2026)
 movie: Soltis Haseret - Viog Hamea
 movie: Soltis Haseret - Vlog
+movie: Something In The Water (שנת 2024)
+movie: Sovereign (שנת 2025)
+movie: Spa Weekend (שנת 2026)
+movie: Spider-Man: Brand New Day (שנת 2026)
 movie: Step Up China
 movie: Sydney's Journey
 movie: Tara's Tune
+movie: The Drama (שנת 2026)
 movie: The Echo Effect
+movie: The History Of Sound (שנת 2025)
+movie: The Luckiest Man In America (שנת 2024)
 tv: A Wolf's Prey
 tv: Apollo Has Fallen
 tv: Black Daisies
 tv: Hapless
 tv: Irvin Welsh's Crime
 tv: Love in Session
+tv: Magpie Murders: Marble Hall
 tv: Maxima
 tv: Paris Has Fallen
 tv: Tachrir

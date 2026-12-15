@@ -476,5 +476,412 @@
   "seasons": [],
   "title": "The Odyssey",
   "year": "2026"
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "title": "Damages",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1
+  ],
+  "title": "It Gets Worse",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   3
+  ],
+  "title": "St. Denis Medical",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   2
+  ],
+  "title": "The Fall and Rise of Reggie Dinkins",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1
+  ],
+  "title": "S.W.A.T Exiles",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "title": "McDonald & Dodds",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1
+  ],
+  "title": "American Hostage",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1
+  ],
+  "title": "Dutton Ranch",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   2
+  ],
+  "title": "Patience",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1
+  ],
+  "title": "Girl Taken",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   2
+  ],
+  "title": "The Institute",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1
+  ],
+  "title": "Two Years Later",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   2
+  ],
+  "title": "The Assassin",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1
+  ],
+  "title": "The Good Daughter",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1
+  ],
+  "title": "Treasure Island",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1
+  ],
+  "title": "The Blame",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1
+  ],
+  "title": "The F Ward",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   4
+  ],
+  "title": "Yellowjackets",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1
+  ],
+  "title": "My So Called Life",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1
+  ],
+  "title": "Eternally Yours",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   3
+  ],
+  "title": "Magpie Murders: Marble Hall",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   2
+  ],
+  "title": "Hunting Wives",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   2
+  ],
+  "title": "Sweetpea",
+  "year": null
+ },
+ {
+  "kind": "tv",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [
+   1
+  ],
+  "title": "The Imposter",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [],
+  "title": "Passenger (שנת 2026)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [],
+  "title": "Sovereign (שנת 2025)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [],
+  "title": "Shelter (שנת 2026)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [],
+  "title": "Something In The Water (שנת 2024)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [],
+  "title": "Downton Abbey: The Grand Finale (שנת 2025)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [],
+  "title": "The History Of Sound (שנת 2025)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [],
+  "title": "Scary Movie 6 (שנת 2026)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [],
+  "title": "The Drama (שנת 2026)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [],
+  "title": "Fantasy Life (שנת 2025)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [],
+  "title": "Solo Mio (שנת 2026)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [],
+  "title": "Him (שנת 2025)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [],
+  "title": "Jack Ryan: Ghost War (שנת 2026)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": false,
+  "seasons": [],
+  "title": "Nuremberg (שנת 2025)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": true,
+  "seasons": [],
+  "title": "The Luckiest Man In America (שנת 2024)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": true,
+  "seasons": [],
+  "title": "Mama (שנת 2026)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": true,
+  "seasons": [],
+  "title": "Spider-Man: Brand New Day (שנת 2026)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": true,
+  "seasons": [],
+  "title": "Idiots (שנת 2026)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": true,
+  "seasons": [],
+  "title": "One Night Only (שנת 2026)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": true,
+  "seasons": [],
+  "title": "Spa Weekend (שנת 2026)",
+  "year": null
+ },
+ {
+  "kind": "movie",
+  "month": "2026-11",
+  "rental": true,
+  "seasons": [],
+  "title": "Fall 2 (שנת 2026)",
+  "year": null
  }
 ]
