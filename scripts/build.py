@@ -438,7 +438,13 @@ def main():
     state = load("data/state.json", {})
     last = state.get("catalogue_refreshed", "")
     new_yes = yes_additions(state)
-    if FORCE or new_yes or not last or last <= (dt.date.today() - dt.timedelta(days=27)).isoformat():
+    # Full rebuild on the 5th of each month (or the first run after it), when YES titles change,
+    # or if the catalogue is more than 40 days old for any reason.
+    today = dt.date.today()
+    fifth = today.replace(day=5)
+    due = today >= fifth and last < fifth.isoformat()
+    stale = last <= (today - dt.timedelta(days=40)).isoformat()
+    if FORCE or new_yes or not last or due or stale:
         refresh_catalogue(state)
     det = load("data/tmdb_details.json", {})
     avail = load("data/availability.json", {})

@@ -2,7 +2,7 @@ name: Refresh catalogue
 
 on:
   schedule:
-    - cron: "17 3 * * *"   # daily; full catalogue refresh every ~4 weeks, ratings filled daily
+    - cron: "17 3 * * *"   # daily; full catalogue rebuild on the 5th of each month, ratings filled daily
   workflow_dispatch:
     inputs:
       force:
