@@ -1,4 +1,4 @@
-Run 2026-12-16T13:03:38+00:00
+Run 2026-12-16T14:25:14+00:00
 YES additions: https://www.gadgety.co.il/tag/yes/feed/ answered 403
 YES additions: https://www.gadgety.co.il/tag/yes/ answered 403
 YES additions: gadgety.co.il is not available to the job; add new months to data/yes_additions.json by hand
