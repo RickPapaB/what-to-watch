@@ -1,7 +1,7 @@
-Run 2026-12-19T09:15:00+00:00
+Run 2026-12-20T09:24:49+00:00
 YES additions: https://www.gadgety.co.il/tag/yes/feed/ answered 403
 YES additions: https://www.gadgety.co.il/tag/yes/ answered 403
 YES additions: gadgety.co.il is not available to the job; add new months to data/yes_additions.json by hand
 OMDb: 0 lookups needed, budget 20000
 OMDb used 0; still to look up: 0
-Output: {'updated': '2026-12-19', 'catalogue_refreshed': '2026-12-15', 'ratings_pending': 0, 'counts': {'series': 788, 'movies': 581, 'kids': 675}}
+Output: {'updated': '2026-12-20', 'catalogue_refreshed': '2026-12-15', 'ratings_pending': 0, 'counts': {'series': 788, 'movies': 581, 'kids': 675}}
