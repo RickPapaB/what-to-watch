@@ -1,7 +1,19 @@
-Run 2027-01-01T11:07:12+00:00
-YES additions: https://www.gadgety.co.il/tag/yes/feed/ answered 403
-YES additions: https://www.gadgety.co.il/tag/yes/ answered 403
-YES additions: gadgety.co.il is not available to the job; add new months to data/yes_additions.json by hand
-OMDb: 0 lookups needed, budget 20000
-OMDb used 0; still to look up: 0
-Output: {'updated': '2027-01-01', 'catalogue_refreshed': '2026-12-15', 'ratings_pending': 0, 'counts': {'series': 788, 'movies': 581, 'kids': 675}}
+Run 2027-01-02T10:25:46+00:00
+YES 2027-01: 45 titles added from https://www.gadgety.co.il/376104/yes-jan-2027/
+TMDB providers in Israel matched: {'Netflix': [8], 'Prime Video': [119], 'Apple TV+': [350], 'HBO Max': [1899], 'Disney+': [337]}
+Approximated from other regions: {}
+Netflix (8, IL) movie: 1913 titles
+Netflix (8, IL) tv: 1355 titles
+Prime Video (119, IL) movie: 294 titles
+Prime Video (119, IL) tv: 221 titles
+Apple TV+ (350, IL) movie: 90 titles
+Apple TV+ (350, IL) tv: 116 titles
+HBO Max (1899, IL) movie: 211 titles
+HBO Max (1899, IL) tv: 209 titles
+Disney+ (337, IL) movie: 1053 titles
+Disney+ (337, IL) tv: 408 titles
+YES matched: 270/282 series, 1052/1118 movies; 32 unreadable skipped
+Catalogue: 6904 titles available
+OMDb: 160 lookups needed, budget 20000
+OMDb used 160; still to look up: 0
+Output: {'updated': '2027-01-02', 'catalogue_refreshed': '2027-01-02', 'ratings_pending': 0, 'counts': {'series': 740, 'movies': 562, 'kids': 633}}
